@@ -1,7 +1,5 @@
 # sageattention-mars
 
-[中文版](README_CN.md)
-
 ## 1. 概述
 
 SageAttention is a quantized attention library (INT8-quantized QK + FP8/FP16 PV
@@ -19,7 +17,7 @@ functional verification are completed on real Mars GPUs.
 
 | 上游版本 | 分支 | 状态 | 要点 |
 |---|---|---|---|
-| 2.0.1 | `main`（默认）/ `2.0.1` | 真卡验证通过 | INT8-QK + FP16-PV 主路径 + FP8 路径（设备门控）；htcore 原生重写内核；功能测试闭环（算子 8/8、API 12/13） |
+| 2.0.1 | `2.0.1` | 真卡验证通过 | INT8-QK + FP16-PV 主路径 + FP8 路径（设备门控）；htcore 原生重写内核；功能测试闭环（算子 8/8、API 12/13） |
 
 ## 2. 特性
 
