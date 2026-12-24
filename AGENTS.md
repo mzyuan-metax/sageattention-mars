@@ -253,7 +253,9 @@ sha256 门禁 6 文件一致）：
 
 | 日期 | 场景 | 对象 | 结论 | 命中/误报定性 | 处理 |
 |---|---|---|---|---|---|
-| 2026-12-25 | 全树红线审计（推送前） | 本仓 main/2.0.1 工作树 | 见下（audit.sh 执行后回填） | — | — |
+| 2026-12-25 | 全树红线审计（推送前） | 本仓 main/2.0.1 工作树（含 mars/ 全目录） | **AUDIT PASS**（6 项检查零命中：禁串/CI/运维信息/README GPU 型号/X 系型号全树/README SDK 版本号） | 无命中（X201 历史引用已全树泛称化为 Mars GPU；htcore 架构编号按 §0.6 技术口径保留于 AGENTS/源码） | 通过；audit.sh 门禁随每次推送执行 |
+| 2026-12-25 | commit 文本审计（--text） | 4 条增量提交信息 | 零命中（无版本号/厂商标识/GPU 型号） | — | 通过 |
+| 2026-12-25 | 远端描述回读（--desc） | mzyuan-metax/sageattention-mars | **DESC PASS**（`SageAttention on Mars HTHPCC Platform` 固定模板） | — | 通过 |
 
 ## 7. 适配清单与已知限制
 
