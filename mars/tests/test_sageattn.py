@@ -16,8 +16,10 @@ consumption); this port intentionally deviates from the vendor there — see
 AGENTS.md §5.1 / §7.  smooth_k subtracts the K mean before quantization and
 the returned LSE is the natural-log LSE of the smoothed logits (no correction).
 
-Run (Mars X201, hpcc torch venv):
-    CUDA_VISIBLE_DEVICES=0 HPCC_PATH=/opt/hpcc python tests/test_sageattn.py
+Run (Mars GPU, hpcc torch venv) — normally via the one-click runner:
+    bash mars/tests/run_all.sh
+or directly:
+    CUDA_VISIBLE_DEVICES=0 HPCC_PATH=/opt/hpcc python mars/tests/test_sageattn.py
 """
 import itertools
 import sys
@@ -27,7 +29,7 @@ import torch
 D = 128
 DEV = "cuda:0"
 
-# tolerance gates (measured noise levels on X201 + margin)
+# tolerance gates (measured noise levels on the target GPU + margin)
 GATE_DEQUANT_OUT = 5e-3    # fp16 compute noise vs dequantized-exact reference
 GATE_DEQUANT_LSE = 2e-3    # LSE is fp32-accumulated; looser for causal edges
 GATE_EXACT_INFO = 2.0      # informational only: intrinsic quantization error
@@ -160,7 +162,7 @@ def run_fp8():
     k = torch.randn(B, S, Hkv, D, dtype=torch.bfloat16, device=DEV)
     v = torch.randn(B, S, Hkv, D, dtype=torch.bfloat16, device=DEV)
 
-    # 1) default on X201: must raise the htcore1600 gate (reference behavior).
+    # 1) default on the target GPU: must raise the htcore1600 gate (reference behavior).
     #    Skipped when SAGE_ATTN_FORCE_FP8=1 lifts the gate by design.
     import os
     if os.environ.get("SAGE_ATTN_FORCE_FP8") != "1":
@@ -187,7 +189,7 @@ def run_fp8():
 
 def run_fp8_forced():
     """FP8 paths with SAGE_ATTN_FORCE_FP8=1 (verification hook): exercise the
-    emulated-FP8 kernels on X201 against dequantized references."""
+    emulated-FP8 kernels on the target GPU against dequantized references."""
     import os
     if os.environ.get("SAGE_ATTN_FORCE_FP8") != "1":
         print("== FP8 forced-path: SKIP (set SAGE_ATTN_FORCE_FP8=1) ==")
