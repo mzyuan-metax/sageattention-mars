@@ -32,13 +32,11 @@ def get_package_version():
     local_version = os.environ.get("SAGEATTN_LOCAL_VERSION")
     if local_version:
         return f"{public_version}+{local_version}"
-    # Default local version line: mars<SDK>torch<torch major.minor>
-    try:
-        import torch
-        tv = torch.__version__.split("+")[0].split(".")
-        return f"{public_version}+mars3.10.2.6torch{tv[0]}.{tv[1]}"
-    except Exception:
-        return f"{public_version}+sageattention{public_version}-hpcc3.10.2.6"
+    # Default mars version identifier: <framework><framework version>-hpcc<SDK
+    # version> (PEP 440 local segment keeps the "+" separator by technical
+    # exception).  The SDK version is pinned here because the target stack is
+    # fixed per branch; override with SAGEATTN_LOCAL_VERSION when needed.
+    return f"{public_version}+sageattention{public_version}-hpcc3.10.2.6"
 
 
 ext_modules = []
