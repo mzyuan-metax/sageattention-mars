@@ -9,8 +9,9 @@
 - **Mars 版本**：`sageattention2.0.1-hpcc3.10.2.6`。
   **Mars HTHPCC（hpcc）** 栈；上游 [thu-ml/SageAttention](https://github.com/thu-ml/SageAttention)
   v2.0.1（fa1d103，Apache-2.0）。
-- **目标栈**：Mars HTHPCC，GPU 架构 htcore1000（Mars X201，64-lane warp、16x16x16
-  原生 MMA、64KB smem/block）/ htcore1500；SDK 3.10.2.6 + torch 2.13.0+mars + Python 3.12。
+- **目标栈**：Mars HTHPCC，GPU 架构 htcore1000（Mars GPU，64-lane warp、16x16x16
+  原生 MMA、64KB smem/block）/ htcore1500；SDK 3.10.2.6 + torch 2.13.1+mars +
+  hcTriton 3.6 + Python 3.12。
 - **移植参照**：厂商预编 wheel `sageattention-2.0.1+mars3.10.2.6torch2.13`
   （仅作**目标形态参照**，非直接使用物）。本包 Python 接口面与其逐模块一致
   （`sageattn` / `sageattn_varlen` / `sageattn_fp8` / `sage_attn_cuda` 四绑定 /
@@ -31,9 +32,9 @@
      FlashAttention-2(version 2.6.3), based on HPCC toolkit"）。
 2. 上游 v2.0.1 kernel 范式勘察：`csrc/qattn/` 为手写 PTX MMA 内核（SM80 32-lane
    warp、16x16x32 int8 MMA / 16x16x16 fp16 MMA、cp.async、swizzled smem），
-   与 X201 执行模型（64-lane warp、16x16x16 MMA、64KB smem）**架构性不兼容**
+   与 Mars GPU 执行模型（64-lane warp、16x16x16 MMA、64KB smem）**架构性不兼容**
    （同 flash-moba / block-sparse-attn / flash-attn-3 先例结论）。
-3. 量化路径硬件门控实测（X201，见 §6）：INT8 16x16x16 MMA 内建可用但**非必要**——
+3. 量化路径硬件门控实测（Mars GPU，见 §6）：INT8 16x16x16 MMA 内建可用但**非必要**——
    FP16 MMA + FP32 累加对 INT8/e4m3 源给出逐位等价的精确整数收缩（源值在 FP16 中
    精确可表、FP32 累加无舍入），故采用 FP16-MMA 路线（复用已验证的 htcore cute
    范式，零新硬件依赖）。
@@ -82,9 +83,14 @@ python setup.py bdist_wheel -d dist
 
 # 真卡验证（隔离 venv；torch/triton 经 PYTHONPATH 复用 hpcc torch venv）
 export PYTHONPATH=<hpcc-torch-venv>/lib/python3.12/site-packages HPCC_PATH=/opt/hpcc
-CUDA_VISIBLE_DEVICES=0 python tests/test_sageattn.py                    # 轨 1
-SAGE_ATTN_FORCE_FP8=1 CUDA_VISIBLE_DEVICES=0 python tests/test_sageattn.py  # FP8 实测
-bash tests/run_oracle_grid.sh                                           # 轨 2（厂商 oracle）
+# 一键 runner（环境探针 + API 面 + 算子网格 + 契约 + FP8 强制 + 厂商对照 + 基准）：
+bash mars/tests/run_all.sh --fp8-forced --vendor --bench
+# 共享机排队（GPU 锁）+ 分步：
+CUDA_VISIBLE_DEVICES=0 python mars/tests/test_sageattn.py                    # 轨 1
+SAGE_ATTN_FORCE_FP8=1 CUDA_VISIBLE_DEVICES=0 python mars/tests/test_sageattn.py  # FP8 实测
+python mars/tests/api_contracts.py                                           # API 契约
+python mars/tests/vendor_contract.py --vendor-python <vendor-venv>/bin/python  # 厂商对照
+bash mars/tests/run_oracle_grid.sh                                           # 轨 2（厂商 oracle 全网格）
 ```
 
 构建注意：htcc 拒绝 `-gencode`/`--expt-relaxed-constexpr`/`--expt-extended-lambda`/
@@ -94,7 +100,7 @@ cu-bridge 翻译为 htcore1000 目标）；`ninja` 不在 PATH 时 torch 回落 
 
 ## 5. 厂商参照行为发现（实测证据 — 本移植的语义锚点）
 
-对厂商参照 wheel（X201 真卡）做语义逆向，以下行为被本包**逐项复刻**：
+对厂商参照 wheel（Mars GPU 真卡）做语义逆向，以下行为被本包**逐项复刻**：
 
 1. **Q 尺度消费粒度 = 128 行组**（而参照 Python fp16 路径以 BLKQ=64 产出尺度）：
    - 证据：identity-V 探针恢复参照有效 logits（S_v = log(P) + LSE），对 q-block 逐块
@@ -112,28 +118,28 @@ cu-bridge 翻译为 htcore1000 目标）；`ninja` 不在 PATH 时 torch 回落 
 3. **causal = bottom-right 对齐**：Sq=256/Sk=512 causal 下参照输出 vs bottom-right
    参考 0.237（= 量化噪声级）、vs top-left 3.60、vs 无掩码 0.42 → bottom-right。
 4. **FP16-PV 路径输出恒为 fp16**（bf16 输入亦然；V 由 Python 转 fp16，输出无回转）。
-5. **FP8 路径运行时设备门控**：X201 上 `sageattn_fp8` → `RuntimeError: FP8 SageAttention
+5. **FP8 路径运行时设备门控**：Mars GPU 上 `sageattn_fp8` → `RuntimeError: FP8 SageAttention
    requires htcore1600`；直调 `sageattn_qk_int8_pv_fp8` → `RuntimeError: INT8 QK + FP8 PV
    scaled attention requires htcore1600`（本包逐字复刻；`is_htcore1600_built()`=True、
-   `has_htcore1600_fp8_pv_binding()`=True、X201 capability (8,0) → `sageattn` 派发 fp16
+   `has_htcore1600_fp8_pv_binding()`=True、Mars GPU capability (8,0) → `sageattn` 派发 fp16
    路径，与参照派发一致）。
 6. **GQA**：Hq % Hkv == 0，`kv_head = bidh / (Hq/Hkv)`；参照 HND/NHD 均可用
    （oracle 网格含 GQA 配置对照）。
 
-## 6. 验证结果（Mars X201 真卡，SDK 3.10.2.6，torch 2.13.0+mars，hcTriton 3.6）
+## 6. 验证结果（Mars GPU 真卡，SDK 3.10.2.6，torch 2.13.0+mars，hcTriton 3.6）
 
 > 以下轨 1/轨 2 各表为 f0542f7 发布态数据（复刻厂商行为的验证）；Q 尺度自洽
 > 修复（§7「已修复」）后的全量复验数据见本节末「修复后复验」小节。
 
 ### 轨 1：vs torch/fp32 参考（量化语义分层门）
 
-`tests/test_sageattn.py`（门：vs 反量化精确参考 out ≤5e-3、LSE ≤2e-3；vs fp32 精确
-参考为信息项）：
+`mars/tests/test_sageattn.py`（门：vs 反量化精确参考 out ≤5e-3、LSE ≤2e-3；vs fp32
+精确参考为信息项）：
 
 | 维度 | 覆盖 | 结果 |
 |---|---|---|
 | INT8-QK+FP16-PV 网格 | 17 配置：fp16/bf16 × causal × smooth_k × GQA(4/4,4/2) × B{1,2,3} × Sq{63,65,127,128,192,256,512} × Sq≠Sk{127/129, 256/512 causal+非causal} × HND/NHD × return_lse | **全 PASS**：out maxerr ≤1.01e-3（门 5e-3），LSE maxerr ≤1e-6（门 2e-3），dtype/LSE 形状断言全过 |
-| FP8 默认门控 | X201 上 sageattn_fp8 抛 htcore1600 门控 | PASS（与参照逐字一致） |
+| FP8 默认门控 | Mars GPU 上 sageattn_fp8 抛 htcore1600 门控 | PASS（与参照逐字一致） |
 | FP8 量化器 | hcTriton e4m3 量化 round-trip | PASS（maxerr 0.0150，门 0.05 —— e4m3 内禀精度） |
 | FP8 强制路径 | SAGE_ATTN_FORCE_FP8=1：sageattn_fp8 + qk_int8_pv_fp8 vs 反量化参考 | **PASS**：sageattn_fp8 maxerr 2.03e-3、qk_int8_pv_fp8 maxerr 2.17e-3（门 3e-2，bf16/fp8-PV 噪声级） |
 
@@ -144,14 +150,14 @@ cu-bridge 翻译为 htcore1000 目标）；`ninja` 不在 PATH 时 torch 回落 
 
 ### 轨 2：vs 厂商 oracle
 
-`tests/run_oracle_grid.sh`（18 配置，同 seed 同输入，门：out/LSE ≤5e-3 + dtype 一致）：
+`mars/tests/run_oracle_grid.sh`（18 配置，同 seed 同输入，门：out/LSE ≤5e-3 + dtype 一致）：
 
 **实测：18/18 PASS**（`ORACLE_GRID: PASS=18 FAIL=0`）。out maxerr ≤4.9e-4、
 LSE maxerr ≤1e-6、输出 dtype 全一致——覆盖 fp16/bf16、causal（含 Sq=256/Sk=512
 bottom-right）、GQA（4/2、8/4）、odd seqlen（63/65/127-129/192）、1024×1024 causal、
 HND/NHD、smooth_k 开关、return_lse。差异仅为两种独立内核实现的 fp16 舍入噪声。
 
-### 修复后复验（Q 尺度自洽修复提交；X201 真卡）
+### 修复后复验（Q 尺度自洽修复提交；Mars GPU 真卡）
 
 针对 §5.1 的自洽修复（Python BLKQ 64→128，内核零行为改动）后的全量复验：
 
@@ -191,9 +197,9 @@ LSE 与 out 同属 Q 尺度面（同一批修正后 logits 的泛函），LSE �
 
 ### 硬件门控探针（编译 + 真卡运行）
 
-| 内建 | htcore1000 编译 | X201 运行 | 结论 |
+| 内建 | htcore1000 编译 | Mars GPU 运行 | 结论 |
 |---|---|---|---|
-| `__builtin_htc_mma_16x16x16i8` | ✅ | ✅（uniform 探针全 16） | X201 可用（本包未依赖，FP16-MMA 已逐位等价） |
+| `__builtin_htc_mma_16x16x16i8` | ✅ | ✅（uniform 探针全 16） | Mars GPU 可用（本包未依赖，FP16-MMA 已逐位等价） |
 | `__builtin_htc_mma_16x16x32i8` | ❌ htcc: "needs target feature htcore1500\|…\|htcore1600\|…" | — | 1500/1600 世代专属 |
 | `__builtin_htc_mma_16x16x32f8`（原始 fp8） | ❌（SDK 头门控 `__HPCC_ARCH__==1600`） | — | htcore1600 专属 |
 | `__builtin_htc_mma_f32_16x16x16f8_e4m3`（SDK fp8 仿真） | 软件内建（fp8→fp16 + fp16 MMA） | fp16 MMA 经本包内核实证 | 非 1600 架构的 fp8 等价路径（本包 FP8 内核同语义） |
@@ -201,6 +207,53 @@ LSE 与 out 同属 Q 尺度面（同一批修正后 logits 的泛函），LSE �
 ### stderr 门禁
 
 验证运行 stderr 零 HCR/ht 报错（见运行日志采集）。
+
+### 2026-12-25 复验（功能测试闭环工程化；Mars GPU 真卡，SDK 3.10.2.6，torch 2.13.1+mars，hcTriton 3.6）
+
+一键 runner `mars/tests/run_all.sh --fp8-forced --vendor --bench` 全步骤实跑
+（GPU1 + flock 排队；HEAD 树重建 wheel 后安装，env_probe「安装包 == 仓库树」
+sha256 门禁 6 文件一致）：
+
+| 步骤 | 结果 | 关键数据 |
+|---|---|---|
+| env_probe | **7/7 PASS** | 包/仓一致性门禁过；设备 cap=(8,0) warpSize=64 smem 64KB |
+| api_surface | **22/22 PASS** | 公开 API/签名/缺省值/4 绑定/模块面全核验 |
+| ops_int8_grid（轨 1 默认） | **53/53 PASS** | 17 配置 out maxerr ≤**1.153e-3**（门 5e-3）、LSE ≤**1e-6**（门 2e-3）——与「修复后复验」数据逐位一致 |
+| api_contracts | **14/14 PASS** | C1–C12（含 FP8 门控消息、LSE 解析解 zero-Q LSE==log(Sk) maxerr 0.0） |
+| ops_fp8_forced（SAGE_ATTN_FORCE_FP8=1） | **54/54 PASS** | sageattn_fp8 2.034e-3、qk_int8_pv_fp8 2.171e-3（门 3e-2）——与历史数据一致 |
+| vendor_contract（厂商参照对照） | **A 11/11 + B1 6/6 PASS；B2 5 配置有意偏离** | 见下 |
+| bench | **PASS** | 数据入 `mars/PERF.md` + `mars/benchmarks/results-20261224.json` |
+
+**vendor_contract 明细**（vs 厂商参照 wheel，同 seed 同输入）：
+
+- **A API 契约（硬门，11/11）**：版本/模块面（6/6）/公开签名（sageattn、
+  varlen、fp8、qk_int8_pv_fp8）/原生绑定名（4）/`is_htcore1600_built`/FP8 两
+  门控消息**逐字一致**/varlen NotImplementedError 消息一致。
+- **B1 Sq≤64 行为（硬门，6/6）**：out maxerr ≤4.88e-4、LSE maxerr 0.0、dtype
+  全一致（63×63 / 64×64 c0/c1 / 32×128 / bf16 64×64 / NHD 64×64 smooth=0）——
+  两种量化粒度产出逐位相同，实现差异仅 fp16 舍入噪声。
+- **B2 Sq>64 行为（信息项，5 配置）**：有意偏离（Q 尺度自洽修复，§5.1/§7），
+  实测数值与「修复后复验」偏离表**逐项一致**（128² c0：0.178/0.243；256² c0：
+  0.087/0.179；256² c1：0.143/0.205；127/129：0.423/0.609；256/512 c1：
+  0.189/0.351）——偏离面完全可复现，归因证据链闭合。
+
+### 测试覆盖明细（§5A 五类涉及面）
+
+本项目涉及类别 = **算子 + 函数 API**（无 CLI/服务 API/Web UI）：
+
+| 类别 | 清单 | 测试代码 | 覆盖率 |
+|---|---|---|---|
+| 算子 | `mars/reports/ops-coverage.md`（四态） | `mars/tests/test_sageattn.py`（17 配置网格 53 项 + FP8 强制） | **8/8 = 100%** |
+| 函数 API | `mars/reports/api-coverage.md`（四态） | `mars/tests/api_surface.py`（22 项）+ `mars/tests/api_contracts.py`（14 项）+ `mars/tests/vendor_contract.py`（契约对照） | **12/13 = 92.3%**（`sageattn_varlen` 有意裁剪，参照同） |
+
+复现入口：`bash mars/tests/run_all.sh --fp8-forced --vendor --bench`（runner
+可复现门禁：本节全部结论由入库 runner 实跑产生；相对路径自检 `$HERE/../..`）。
+
+### 审计记录
+
+| 日期 | 场景 | 对象 | 结论 | 命中/误报定性 | 处理 |
+|---|---|---|---|---|---|
+| 2026-12-25 | 全树红线审计（推送前） | 本仓 main/2.0.1 工作树 | 见下（audit.sh 执行后回填） | — | — |
 
 ## 7. 适配清单与已知限制
 
@@ -230,8 +283,8 @@ LSE 与 out 同属 Q 尺度面（同一批修正后 logits 的泛函），LSE �
   调用 BLKQ 64→128（上游默认值；两条 FP8 路径本为 128，不动）。
 - `sageattention/triton/quant_per_block.py`：`per_block_int8` 的 BLKQ 缺省 64→128
   （防止默认调用再次引入粒度失配）。
-- `tests/test_sageattn.py`：反量化精确参考的 Q 产出粒度同步 BLKQ=128（消费索引
-  i//128 不变——内核消费侧未动）。
+- `mars/tests/test_sageattn.py`：反量化精确参考的 Q 产出粒度同步 BLKQ=128（消费
+  索引 i//128 不变——内核消费侧未动）。
 - `csrc/sage_fwd_kernel.h`：仅注释同步。**内核零行为改动**。
 
 **为什么选「产出对齐 128」而非「消费对齐 64」**：消费粒度硬编码在三绑定共享的
@@ -249,7 +302,7 @@ GQA/设备门控/FP8 两路径）行为不变。
 
 ### 已知限制
 
-1. **FP8 路径设备门控**：X201 上 FP8-PV/全 FP8 绑定运行时拒绝（htcore1600 专属，
+1. **FP8 路径设备门控**：Mars GPU 上 FP8-PV/全 FP8 绑定运行时拒绝（htcore1600 专属，
    与参照一致）；内核已编译，`SAGE_ATTN_FORCE_FP8=1` 可实测（emulated 路径，
    数值语义 = htcore1600 硬件 fp8 MMA 的 fp32-累加等价）。
 2. `sageattn_varlen` 未实现（参照同）。
@@ -257,7 +310,7 @@ GQA/设备门控/FP8 两路径）行为不变。
 4. 性能未调优：smem 48KB/block、无 cp.async/双缓冲、标量 gmem 装载、无 split-KV
    （长序列低并行度）；正确性优先。
 5. bf16 输入经 fp16-PV 路径输出 fp16（参照同；bf16 原生输出仅全 FP8 路径，
-   该路径 X201 门控）。
+   该路径 Mars GPU 门控）。
 
 ## 8. 工具链缺口速查（本包实测）
 

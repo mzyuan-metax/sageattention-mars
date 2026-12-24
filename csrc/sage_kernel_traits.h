@@ -3,7 +3,7 @@
  * Licensed under the Apache License, Version 2.0 (the "License").
  *
  * SageAttention-Mars kernel traits: 64-lane-warp tiled MMA over the SDK hctlass
- * 16x16x16 atoms, plain row-major smem tiles (correctness-first; the X201 allows
+ * 16x16x16 atoms, plain row-major smem tiles (correctness-first; the target GPU allows
  * 64KB smem per block and the tiles here fit with margin).
  ******************************************************************************/
 

@@ -1,0 +1,7 @@
+device: Mars GPU cap=(8, 0)
+[1] sageattn(HND fp16): out.shape=(1, 8, 512, 128) dtype=torch.float16
+[2] causal: out=(1, 8, 512, 128) lse=(1, 8, 512) lse.dtype=torch.float32 (fp32 [B,H,S] 契约)
+[3] vs SDPA(fp16) maxerr=0.0074（INT8-QK 量化内禀误差，预期 ~0.01–0.6 量级）
+[4] NHD vs HND maxdiff=0.000000（布局转置等价）
+
+DEMO: PASS

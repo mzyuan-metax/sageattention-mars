@@ -1,0 +1,18 @@
+# sageattention-mars 依赖锁定（单一事实源；精确版本，依赖模块版本保留 SDK 标识）
+#
+# 说明：
+# - torch / triton 由 hcPyTorch / hcTriton 平台栈提供（真机经 PYTHONPATH 注入，
+#   见 mars/ENV.md）；本包 Python 层运行期仅依赖这两者 + 原生扩展 sage_attn_cuda。
+# - 上游 setup.py 的 install_requires（torch/einops/packaging/ninja）保留在原位
+#   （源码原始结构）；einops/packaging 实际未被代码引用（上游遗留声明）。
+# - flash-attn 为可选性能基线依赖（benchmarks 用 FP16 注意力对照），非运行必需。
+
+# 平台栈（必选）
+torch==2.13.1+torch2.13.1-hpcc3.10.2.6
+triton==3.6.0+mars3.10.2.6
+
+# 性能基线（可选；benchmarks 的 FP16 注意力对照路径）
+flash-attn==2.6.3+torch2.13
+
+# 构建期（setup.py bdist_wheel 需要；torch 自带构建链）
+ninja==1.13.2

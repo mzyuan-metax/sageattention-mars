@@ -1,0 +1,228 @@
+{
+  "meta": {
+    "device": "Mars GPU",
+    "capability": [
+      8,
+      0
+    ],
+    "torch": "2.13.1+torch2.13.1-hpcc3.10.2.6",
+    "warmup": 3,
+    "iters": 10,
+    "flops_convention": "4*B*H*Sq*Sk*D non-causal / 2*... causal",
+    "sageattention": "2.0.1",
+    "flash_attn": "2.6.3",
+    "triton": "3.6.0+mars3.10.2.6"
+  },
+  "records": [
+    {
+      "config": "B1 H8 Sq512 Sk512 c0",
+      "b": 1,
+      "hq": 8,
+      "hkv": 8,
+      "sq": 512,
+      "sk": 512,
+      "causal": false,
+      "flops": 1073741824,
+      "sageattn": {
+        "config": "B1 H8 Sq512 Sk512 c0",
+        "impl": "sageattn",
+        "median_ms": 0.592691998463124,
+        "min_ms": 0.5729100084863603,
+        "max_ms": 0.7434469880536199,
+        "tflops": 1.8116354308549112,
+        "info_vs_flash_maxerr": 0.00927734375
+      },
+      "flash_attn": {
+        "config": "B1 H8 Sq512 Sk512 c0",
+        "impl": "flash_attn",
+        "median_ms": 0.05938649701420218,
+        "min_ms": 0.058416015235707164,
+        "max_ms": 0.06439699791371822,
+        "tflops": 18.08057181320556
+      },
+      "sdpa": {
+        "config": "B1 H8 Sq512 Sk512 c0",
+        "impl": "sdpa",
+        "median_ms": 0.06479598232544959,
+        "min_ms": 0.06391399074345827,
+        "max_ms": 0.09851600043475628,
+        "tflops": 16.571117304880673
+      }
+    },
+    {
+      "config": "B1 H8 Sq512 Sk512 c1",
+      "b": 1,
+      "hq": 8,
+      "hkv": 8,
+      "sq": 512,
+      "sk": 512,
+      "causal": true,
+      "flops": 536870912,
+      "sageattn": {
+        "config": "B1 H8 Sq512 Sk512 c1",
+        "impl": "sageattn",
+        "median_ms": 0.67933950049337,
+        "min_ms": 0.572885008295998,
+        "max_ms": 0.7099570066202432,
+        "tflops": 0.7902836676066941,
+        "info_vs_flash_maxerr": 0.037841796875
+      },
+      "flash_attn": {
+        "config": "B1 H8 Sq512 Sk512 c1",
+        "impl": "flash_attn",
+        "median_ms": 0.059120997320860624,
+        "min_ms": 0.058514997363090515,
+        "max_ms": 0.06262899842113256,
+        "tflops": 9.08088388777175
+      },
+      "sdpa": {
+        "config": "B1 H8 Sq512 Sk512 c1",
+        "impl": "sdpa",
+        "median_ms": 0.06383098661899567,
+        "min_ms": 0.06322000990621746,
+        "max_ms": 0.06746698636561632,
+        "tflops": 8.410819578969674
+      }
+    },
+    {
+      "config": "B1 H8 Sq1024 Sk1024 c0",
+      "b": 1,
+      "hq": 8,
+      "hkv": 8,
+      "sq": 1024,
+      "sk": 1024,
+      "causal": false,
+      "flops": 4294967296,
+      "sageattn": {
+        "config": "B1 H8 Sq1024 Sk1024 c0",
+        "impl": "sageattn",
+        "median_ms": 1.4552130014635623,
+        "min_ms": 1.4488949964288622,
+        "max_ms": 1.5281309897545725,
+        "tflops": 2.9514354886057164,
+        "info_vs_flash_maxerr": 0.005859375
+      },
+      "flash_attn": {
+        "config": "B1 H8 Sq1024 Sk1024 c0",
+        "impl": "flash_attn",
+        "median_ms": 0.0893689866643399,
+        "min_ms": 0.0885210174601525,
+        "max_ms": 0.09359102114103734,
+        "tflops": 48.058811633742984
+      },
+      "sdpa": {
+        "config": "B1 H8 Sq1024 Sk1024 c0",
+        "impl": "sdpa",
+        "median_ms": 0.09424898598808795,
+        "min_ms": 0.09297701762989163,
+        "max_ms": 0.09688499267213047,
+        "tflops": 45.57043506593097
+      }
+    },
+    {
+      "config": "B1 H8 Sq1024 Sk1024 c1",
+      "b": 1,
+      "hq": 8,
+      "hkv": 8,
+      "sq": 1024,
+      "sk": 1024,
+      "causal": true,
+      "flops": 2147483648,
+      "sageattn": {
+        "config": "B1 H8 Sq1024 Sk1024 c1",
+        "impl": "sageattn",
+        "median_ms": 1.1313985014567152,
+        "min_ms": 1.1077400122303516,
+        "max_ms": 1.1742229980882257,
+        "tflops": 1.8980789220023182,
+        "info_vs_flash_maxerr": 0.039306640625
+      },
+      "flash_attn": {
+        "config": "B1 H8 Sq1024 Sk1024 c1",
+        "impl": "flash_attn",
+        "median_ms": 0.08935701043810695,
+        "min_ms": 0.08887198055163026,
+        "max_ms": 0.09315498755313456,
+        "tflops": 24.032626399105556
+      },
+      "sdpa": {
+        "config": "B1 H8 Sq1024 Sk1024 c1",
+        "impl": "sdpa",
+        "median_ms": 0.09416848479304463,
+        "min_ms": 0.093416019808501,
+        "max_ms": 0.09640099597163498,
+        "tflops": 22.8046957824537
+      }
+    },
+    {
+      "config": "B1 H8 Sq2048 Sk2048 c0",
+      "b": 1,
+      "hq": 8,
+      "hkv": 8,
+      "sq": 2048,
+      "sk": 2048,
+      "causal": false,
+      "flops": 17179869184,
+      "sageattn": {
+        "config": "B1 H8 Sq2048 Sk2048 c0",
+        "impl": "sageattn",
+        "median_ms": 3.3993855031440035,
+        "min_ms": 3.379398985998705,
+        "max_ms": 4.654669988667592,
+        "tflops": 5.0538160994423205,
+        "info_vs_flash_maxerr": 0.00537109375
+      },
+      "flash_attn": {
+        "config": "B1 H8 Sq2048 Sk2048 c0",
+        "impl": "flash_attn",
+        "median_ms": 0.461556512163952,
+        "min_ms": 0.34782898728735745,
+        "max_ms": 0.4745549813378602,
+        "tflops": 37.22159417371073
+      },
+      "sdpa": {
+        "config": "B1 H8 Sq2048 Sk2048 c0",
+        "impl": "sdpa",
+        "median_ms": 0.453504006145522,
+        "min_ms": 0.34535801387391984,
+        "max_ms": 0.45912599307484925,
+        "tflops": 37.88250809517052
+      }
+    },
+    {
+      "config": "B2 H8 Sq1024 Sk1024 c0",
+      "b": 2,
+      "hq": 8,
+      "hkv": 8,
+      "sq": 1024,
+      "sk": 1024,
+      "causal": false,
+      "flops": 8589934592,
+      "sageattn": {
+        "config": "B2 H8 Sq1024 Sk1024 c0",
+        "impl": "sageattn",
+        "median_ms": 2.0557469833875075,
+        "min_ms": 2.037169993855059,
+        "max_ms": 2.2378290013875812,
+        "tflops": 4.178497967607525,
+        "info_vs_flash_maxerr": 0.007568359375
+      },
+      "flash_attn": {
+        "config": "B2 H8 Sq1024 Sk1024 c0",
+        "impl": "flash_attn",
+        "median_ms": 0.13589599984697998,
+        "min_ms": 0.13559299986809492,
+        "max_ms": 0.14036899665370584,
+        "tflops": 63.20962060452359
+      },
+      "sdpa": {
+        "config": "B2 H8 Sq1024 Sk1024 c0",
+        "impl": "sdpa",
+        "median_ms": 0.1403840142302215,
+        "min_ms": 0.139636016683653,
+        "max_ms": 0.14413398457691073,
+        "tflops": 61.188837198464874
+      }
+    }
+  ]
+}
