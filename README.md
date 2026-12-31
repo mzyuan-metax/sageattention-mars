@@ -6,11 +6,13 @@
 
 SageAttention is a quantized attention library (INT8-quantized QK + FP8/FP16 PV
 paths) that accelerates attention computation while controlling accuracy loss.
-This repository is its source port to the Mars HTHPCC (hpcc) stack: the
-algorithm and public interface surface are preserved, the native kernels are
-rewritten natively for the Mars GPU execution model (not a direct port of the
-upstream PTX kernels), the quantizers run on hcTriton, and the build and
-functional verification are completed on real Mars GPUs.
+This repository is its source port to the Mars HTHPCC (hpcc) stack:
+
+1. The algorithm and public interface surface are preserved.
+2. The native kernels are rewritten natively for the Mars GPU execution model
+   (not a direct port of the upstream PTX kernels); the quantizers run on
+   hcTriton.
+3. The build and functional verification are completed on real Mars GPUs.
 
 > Upstream source: [thu-ml/SageAttention](https://github.com/thu-ml/SageAttention)
 > (Apache-2.0).
@@ -83,19 +85,12 @@ wheel contract; deliver a one-click reproducible test runner under mars/tests/.
 ## 5. 编译
 
 ```bash
-export HPCC_PATH=/opt/hpcc
-export CUDA_HOME=$HOME/fa-cudir   # cu-bridge wrapper dir (nvcc -> cucc -> htcc)
-export PATH=$CUDA_HOME/bin:$HPCC_PATH/htgpu_llvm/bin:/opt/hpcc/bin:$PATH
-export LD_LIBRARY_PATH=/opt/hpcc/ompi/lib:/opt/hpcc/lib64:/opt/hpcc/lib:$LD_LIBRARY_PATH
-export HTCC_TOOLCHAIN_PROGRAM_TIMEOUT=1200 MAX_JOBS=8
-export PYTORCH_NVCC=$CUDA_HOME/bin/nvcc
-export PYTHONPATH=$HOME/fa-venv/lib/python3.12/site-packages
-
+export HPCC_PATH=/opt/hpcc   # full env (cu-bridge wrapper, PATH, PYTHONPATH) in QUICK_START
 python setup.py bdist_wheel -d dist
 pip install --no-index --no-deps dist/sageattention-*.whl
 ```
 
-详细编译步骤与环境：[mars/QUICK_START.md](mars/QUICK_START.md)；依赖见第 8 节。
+详细编译步骤、完整环境变量与注意事项：[mars/QUICK_START.md](mars/QUICK_START.md)；依赖见第 8 节。
 
 ## 6. 验证
 

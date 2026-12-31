@@ -5,9 +5,12 @@
 ## 1. 概述
 
 SageAttention 是量化注意力库（QK INT8 量化 + PV FP8/FP16 路径），在控制精度损失
-的前提下加速注意力计算。本仓库是其 Mars HTHPCC（hpcc）源码移植版：保持算法与
-公开接口面，原生内核面向 Mars GPU 执行模型原生重写（非上游 PTX 内核直改），
-量化器走 hcTriton，并已在真实 Mars GPU 上完成编译与功能验证。
+的前提下加速注意力计算。本仓库是其 Mars HTHPCC（hpcc）源码移植版：
+
+1. 保持算法与公开接口面；
+2. 原生内核面向 Mars GPU 执行模型原生重写（非上游 PTX 内核直改），量化器走
+   hcTriton；
+3. 已在真实 Mars GPU 上完成编译与功能验证。
 
 > 上游源：[thu-ml/SageAttention](https://github.com/thu-ml/SageAttention)
 > （Apache-2.0）。
@@ -71,19 +74,12 @@ vs 反量化精确参考（out ≤ 5e-3）与参照 wheel 契约双轨验证；�
 ## 5. 编译
 
 ```bash
-export HPCC_PATH=/opt/hpcc
-export CUDA_HOME=$HOME/fa-cudir   # cu-bridge 包装目录（nvcc -> cucc -> htcc）
-export PATH=$CUDA_HOME/bin:$HPCC_PATH/htgpu_llvm/bin:/opt/hpcc/bin:$PATH
-export LD_LIBRARY_PATH=/opt/hpcc/ompi/lib:/opt/hpcc/lib64:/opt/hpcc/lib:$LD_LIBRARY_PATH
-export HTCC_TOOLCHAIN_PROGRAM_TIMEOUT=1200 MAX_JOBS=8
-export PYTORCH_NVCC=$CUDA_HOME/bin/nvcc
-export PYTHONPATH=$HOME/fa-venv/lib/python3.12/site-packages
-
+export HPCC_PATH=/opt/hpcc   # 完整环境（cu-bridge 包装目录/PATH/PYTHONPATH）见 QUICK_START
 python setup.py bdist_wheel -d dist
 pip install --no-index --no-deps dist/sageattention-*.whl
 ```
 
-详细编译步骤与环境：[mars/QUICK_START.md](mars/QUICK_START.md)；依赖见第 8 节。
+详细编译步骤、完整环境变量与注意事项：[mars/QUICK_START.md](mars/QUICK_START.md)；依赖见第 8 节。
 
 ## 6. 验证
 
